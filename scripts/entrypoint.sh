@@ -8,6 +8,10 @@ ffmpeg_enabled=${AGENT_DEVSTATION_FFMPEG_ENABLED-false}
 playwright_chromium_enabled=${AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED-false}
 dev_uid=${AGENT_DEVSTATION_UID-${DEV_UID-1000}}
 dev_gid=${AGENT_DEVSTATION_GID-${DEV_GID-1000}}
+cleanup_interval=${AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS-3600}
+cleanup_keep=${AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS-2}
+ready_file=/run/agent-devstation/ready
+rm -f -- "$ready_file"
 
 case "$editor_enabled" in
   true|false) ;;
@@ -27,6 +31,9 @@ fi
 
 for value in "$dev_uid" "$dev_gid"; do
   [[ "$value" =~ ^[1-9][0-9]*$ ]] || { echo 'AGENT_DEVSTATION_UID and AGENT_DEVSTATION_GID must be positive integers' >&2; exit 2; }
+done
+for value in "$cleanup_interval" "$cleanup_keep"; do
+  [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || { echo 'Codex cleanup interval and retention must be nonnegative integers' >&2; exit 2; }
 done
 
 if [[ "$dev_gid" != "$(id -g dev)" ]]; then groupmod -o -g "$dev_gid" dev; fi
@@ -75,9 +82,9 @@ mkdir -p /home/dev/.codex /home/dev/.claude /home/dev/.local/share/code-server
 chown dev:dev /home/dev /home/dev/.codex /home/dev/.claude /home/dev/.local /home/dev/.local/share
 chown -R dev:dev /home/dev/.local/share/code-server
 
-# CODEX_HOME persists, while the daemon package under /opt/codex and /tmp do
-# not survive container recreation. A missing package needs a fresh bootstrap;
-# on a normal restart only its dead process records and socket need clearing.
+# CODEX_HOME persists. Its daemon packages may be on the home volume or linked
+# into the image filesystem. A missing package needs a fresh bootstrap; on a
+# normal restart only its dead process records and socket need clearing.
 codex_daemon_dir=/home/dev/.codex/app-server-daemon
 if [[ -d "$codex_daemon_dir" ]]; then
   if [[ ! -x /home/dev/.codex/packages/app-server-daemon/current/bin/codex ]]; then
@@ -90,6 +97,10 @@ if [[ -d "$codex_daemon_dir" ]]; then
   fi
 fi
 rm -f -- /home/dev/.codex/app-server-control/app-server-control.sock
+
+if (( cleanup_interval > 0 )); then
+  gosu dev /usr/local/lib/agent-devstation/cleanup-codex-packages.sh --once || echo 'Codex package cleanup failed; will retry' >&2
+fi
 
 if [[ "$editor_enabled" == false ]]; then
   # Remove the editor before SDK downloads, which may fail or take a while.
@@ -133,12 +144,19 @@ if [[ $# -gt 0 ]]; then
   exec gosu dev "$@"
 fi
 
+if (( cleanup_interval > 0 )); then
+  gosu dev /usr/local/lib/agent-devstation/cleanup-codex-packages.sh --watch &
+fi
+
 if [[ -f /home/dev/.codex/.agent-devstation-remote-control-enabled ]]; then
   echo 'Resuming Codex Remote Control'
   if ! gosu dev codex remote-control start; then
     echo 'Codex Remote Control did not start; check the logs and run codex remote-control start after resolving the error' >&2
   fi
 fi
+
+mkdir -p "${ready_file%/*}"
+touch "$ready_file"
 
 if [[ "$editor_enabled" == true ]]; then
   # code-server uses PASSWORD internally; users configure the namespaced setting.

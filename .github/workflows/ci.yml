@@ -7,6 +7,14 @@ permissions:
   contents: read
 
 jobs:
+  package-and-chart-tests:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash tests/codex-package-cleanup.sh
+      - uses: azure/setup-helm@v4
+      - run: bash tests/helm-chart.sh
+
   image-versions:
     runs-on: ubuntu-26.04
     outputs:

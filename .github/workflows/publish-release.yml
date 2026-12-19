@@ -19,19 +19,17 @@ concurrency:
   cancel-in-progress: false
   queue: max
 
-env:
-  IMAGE: ghcr.io/sublevate/agent-devstation
-
 jobs:
   release:
     if: >-
-      github.repository == 'Sublevate/agent-devstation' &&
       ((github.event_name == 'release' && !github.event.release.prerelease) ||
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-26.04
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
+      - name: Select this repository's image
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - name: Verify published full release
         shell: bash
         env:

@@ -19,7 +19,7 @@ RUN apt-get update \
     && apt-get upgrade -y --with-new-pkgs --no-install-recommends \
     && apt-get install -y --no-install-recommends \
       bash bubblewrap ca-certificates curl git gnupg gosu jq openssh-client procps \
-      sudo passwd tar unzip xz-utils zstd build-essential libicu78 libssl3t64 \
+      sudo passwd tar tini unzip util-linux xz-utils zstd build-essential libicu78 libssl3t64 \
     && rm -rf /var/lib/apt/lists/* \
     && if id -u ubuntu >/dev/null 2>&1; then usermod -l dev -d /home/dev -m ubuntu && groupmod -n dev ubuntu; else useradd -m -u 1000 -s /bin/bash dev; fi \
     && mkdir -p /opt/sdk /home/dev/workspaces /home/dev/.codex /home/dev/.config /home/dev/.local \
@@ -66,10 +66,10 @@ RUN curl -fsSL https://chatgpt.com/codex/install.sh -o /tmp/install-codex.sh \
     && echo "$installed" \
     && { [ "$CODEX_VERSION" = latest ] || [ "$installed" = "codex-cli $CODEX_VERSION" ]; }
 
-COPY scripts/entrypoint.sh scripts/install-sdks.sh scripts/install-editor.sh scripts/install-docker-cli.sh scripts/install-ffmpeg.sh scripts/install-playwright-browser.sh /usr/local/lib/agent-devstation/
+COPY scripts/entrypoint.sh scripts/install-sdks.sh scripts/install-editor.sh scripts/install-docker-cli.sh scripts/install-ffmpeg.sh scripts/install-playwright-browser.sh scripts/cleanup-codex-packages.sh scripts/healthcheck.sh /usr/local/lib/agent-devstation/
 COPY scripts/codex.sh /usr/local/bin/codex
 RUN chmod 0755 /usr/local/lib/agent-devstation/*.sh /usr/local/bin/codex && chown -R dev:dev /home/dev
 
 WORKDIR /home/dev/workspaces
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/lib/agent-devstation/entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/lib/agent-devstation/entrypoint.sh"]

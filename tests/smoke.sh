@@ -112,6 +112,11 @@ docker run --rm -e AGENT_DEVSTATION_UID=33 -e AGENT_DEVSTATION_GID=20 "$image" b
   'test "$(id -u):$(id -g)" = 33:20 && test -w /home/dev/.codex && test -w /home/dev/workspaces'
 
 docker run -d --name "$name" -e AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED=false "$image" >/dev/null
+for attempt in {1..30}; do
+  if docker exec "$name" /usr/local/lib/agent-devstation/healthcheck.sh; then break; fi
+  sleep 1
+done
+docker exec "$name" /usr/local/lib/agent-devstation/healthcheck.sh
 sleep 3
 docker exec -u dev "$name" bash -lc 'codex --version && claude --version && gh --version && ! command -v code-server'
 # Optional tools are absent unless selected.

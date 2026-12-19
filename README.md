@@ -37,12 +37,11 @@ This enables the browser editor and Codex's Linux sandbox so you can use **eithe
    ```yaml
    services:
      agent-devstation:
-       image: ghcr.io/sublevate/agent-devstation:latest
+       image: ghcr.io/chazler/agent-devstation:nightly
        hostname: agent-devspace
        container_name: agent-devspace
        pull_policy: always
        restart: unless-stopped
-       init: true
        security_opt:
          - seccomp=unconfined
          - apparmor=unconfined
@@ -134,9 +133,15 @@ The linked Compose file leaves the editor off. To enable it there, set `AGENT_DE
 
 [Codex and Claude API-key login](docs/guide.md#authentication) is available for terminal use. Codex phone pairing requires ChatGPT sign-in; Claude phone control requires subscription sign-in. Credentials live in the home volume, never in the image.
 
+## Kubernetes
+
+For a persistent Kubernetes workstation, install the [Helm chart](charts/agent-devstation) and follow the [Kubernetes guide](docs/kubernetes.md). It supports separate home and workspace claims, optional authenticated editor access, resource limits, health probes, and single-replica replacement. Use existing claims to migrate a workspace without copying its data.
+
 ## Updates and security
 
 `latest` follows full releases; `nightly` follows successful merges to `main`. Run `docker compose up -d` to pull updates, and replace your copied Compose file when its settings change. Back up both `workspaces/` and the named home volume; `docker compose down -v` deletes the home volume. Do not mount the Docker socket or expose the editor without authentication. [Troubleshooting](docs/guide.md#updates-troubleshooting-and-security).
+
+The image cleans up obsolete Codex daemon packages on startup and once an hour. It keeps the selected release, rollback history, active release executables, and two other recent releases by default. Set `AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS` to adjust retention, or `AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS=0` to disable automatic cleanup. Conversation history, credentials and project files are outside the cleanup directory.
 
 Original project code is [Apache 2.0 licensed](LICENSE). See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), the [Code of Conduct](CODE_OF_CONDUCT.md), and [repository settings](docs/repository-settings.md).
 

@@ -6,12 +6,12 @@ Start with the [README](../README.md) and copy the complete [compose.yaml](../co
 
 | Tag | Use |
 | --- | --- |
-| `latest` | Latest full release; Compose default. |
+| `latest` | Latest full release. |
 | `v0.1.0` | Example fixed release. |
-| `nightly` | Latest successful build from `main`. |
+| `nightly` | Compose default. Latest successful build from `main`. |
 | `nightly-<commit SHA>` | One tested `main` commit. |
 
-Set `AGENT_DEVSTATION_TAG=nightly` in an optional `.env` to use a new merged change before the next release. `pull_policy: always` checks GHCR on every `docker compose up -d`. Release tags promote an already tested `main` image; they do not rebuild it. If an anonymous pull is denied, the GHCR package may need its visibility set to **Public**.
+Set `AGENT_DEVSTATION_TAG` in an optional `.env` to pin a specific build. `pull_policy: always` checks GHCR on every `docker compose up -d`. Release tags promote an already tested `main` image; they do not rebuild it. If an anonymous pull is denied, the GHCR package may need its visibility set to **Public**.
 
 Every full CI or nightly workflow checks the stable versions of Codex, Claude Code, GitHub CLI, and `uv`, then installs those exact versions on AMD64 and ARM64. Claude Code and GitHub CLI use the newest version available for both architectures in their signed stable APT repositories.
 
