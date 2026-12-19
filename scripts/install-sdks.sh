@@ -72,6 +72,7 @@ install_node() {
   tar -xJf /tmp/devstation-node.tar.xz --strip-components=1 -C "$sdk_root/node/$version"
   rm /tmp/devstation-node.tar.xz
   ln -s "$version" "$sdk_root/node/current"
+  npm install -g --prefix "$sdk_root/node/current" --ignore-scripts --no-audit --no-fund pnpm@10.34.10
 }
 
 install_dotnet() {

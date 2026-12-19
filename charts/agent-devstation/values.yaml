@@ -33,7 +33,7 @@ sdk:
   rust: ""
   dockerCliEnabled: false
   ffmpegEnabled: false
-  playwrightChromiumEnabled: false
+  playwrightChromiumEnabled: true
   playwrightVersion: "1.63.0"
 
 codex:
@@ -56,7 +56,7 @@ resources:
 startupProbe:
   periodSeconds: 10
   failureThreshold: 180
-sharedMemorySize: 256Mi
+sharedMemorySize: 1Gi
 extraEnv: []
 extraVolumes: []
 extraVolumeMounts: []

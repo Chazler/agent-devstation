@@ -57,14 +57,18 @@ bash tests/codex-wrapper.sh
 test "$(docker compose config --format json | jq -r '.services["agent-devstation"].security_opt // [] | length')" = 0
 docker compose config --format json | jq -e '.services["agent-devstation"].volumes | any(.target == "/home/dev/workspaces")' >/dev/null
 docker run --rm "$image" bash -lc 'test -x /usr/bin/bwrap'
-test "$(docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconfined "$image" \
+profile=$(mktemp)
+bash scripts/seccomp.sh > "$profile"
+test "$(docker run --rm --security-opt seccomp="$profile" --security-opt apparmor=unconfined "$image" \
   codex sandbox -c 'sandbox_mode="read-only"' /bin/sh -lc 'cd "$HOME" && pwd -P')" = /home/dev
-if docker run --rm --security-opt seccomp=unconfined --security-opt apparmor=unconfined "$image" \
+if docker run --rm --security-opt seccomp="$profile" --security-opt apparmor=unconfined "$image" \
   codex sandbox -c 'sandbox_mode="read-only"' /bin/sh -lc 'touch /home/dev/workspaces/codex-read-only-probe' >/dev/null 2>&1; then
   echo 'Codex read-only sandbox allowed a workspace write' >&2
   exit 1
 fi
 
+rm -f "$profile"
+docker run --rm "$image" bash -ec 'kubectl version --client && helm version && kustomize version && argocd version --client && talosctl version --client && yq --version && command -v kubectx kubens dig ip nc lsof strace pdfinfo'
 # Compose can create ./workspaces as an empty root-owned bind source on Linux.
 # The image must make that mount writable without taking over existing files.
 docker volume create "$workspace_volume" >/dev/null
@@ -132,7 +136,7 @@ docker exec -u dev "$name" bash -lc '
   claude auth --help | grep "login" >/dev/null
   claude --help | grep -- "--remote-control" >/dev/null
 '
-docker exec -u dev "$name" bash -lc 'for sdk in python python3 pip3 node npm npx corepack dotnet java javac go gofmt rustc cargo rustup; do if command -v "$sdk" >/dev/null; then echo "Unexpected SDK command: $sdk" >&2; exit 1; fi; done'
+docker exec -u dev "$name" bash -lc 'for sdk in python pip3 node npm npx corepack dotnet java javac go gofmt rustc cargo rustup; do if command -v "$sdk" >/dev/null; then echo "Unexpected SDK command: $sdk" >&2; exit 1; fi; done'
 docker exec -u dev "$name" bash -lc '! curl -s --max-time 1 -o /dev/null http://127.0.0.1:8080/'
 docker rm -f "$name" >/dev/null
 
@@ -213,7 +217,7 @@ done
 wait_for_editor
 
 echo 'Checking SDK commands and editor login'
-docker exec -u dev "$name" bash -lc 'python3 --version && node --version && dotnet --version && java -version && go version && rustc --version && cargo --version && test "$JAVA_HOME" = /opt/sdk/java/current && test "$DOTNET_ROOT" = /opt/sdk/dotnet/current'
+docker exec -u dev "$name" bash -lc 'python3 --version && pnpm --version && node --version && dotnet --version && java -version && go version && rustc --version && cargo --version && test "$JAVA_HOME" = /opt/sdk/java/current && test "$DOTNET_ROOT" = /opt/sdk/dotnet/current'
 docker exec -u dev "$name" code-server --version
 docker exec -i -u dev -e DOTNET_CLI_TELEMETRY_OPTOUT=1 "$name" bash -s < tests/sdk-functional.sh
 docker exec -u dev "$name" bash -lc 'curl -s -D - -o /dev/null http://127.0.0.1:8080/ | grep -qi "Location: ./login"'
@@ -273,7 +277,7 @@ docker exec -u dev "$name" bash -lc '! command -v node && test ! -e /opt/sdk/nod
 docker rm -f "$name" >/dev/null
 docker run -d --name "$name" "$image" >/dev/null
 sleep 3
-docker exec -u dev "$name" bash -lc 'for sdk in python python3 pip3 node npm npx corepack dotnet java javac go gofmt rustc cargo rustup code-server; do ! command -v "$sdk" || exit 1; done; test ! -e /opt/code-server'
+docker exec -u dev "$name" bash -lc 'for sdk in python pip3 node npm npx corepack dotnet java javac go gofmt rustc cargo rustup code-server; do ! command -v "$sdk" || exit 1; done; test ! -e /opt/code-server'
 
 # Selected tools install at startup and work as dev. A project-owned Playwright
 # package must be able to launch the shared Chromium binary. Node 26 must start
@@ -286,7 +290,7 @@ docker run -d --name "$optional_name" --shm-size=1g \
   "$image" >/dev/null
 optional_ready=false
 for _ in $(seq 1 300); do
-  if docker logs "$optional_name" 2>&1 | grep '^Playwright Chromium 1.63.0 ready$' >/dev/null; then optional_ready=true; break; fi
+  if docker exec "$optional_name" /usr/local/lib/agent-devstation/healthcheck.sh; then optional_ready=true; break; fi
   if [[ $(docker inspect -f '{{.State.Running}}' "$optional_name") != true ]]; then docker logs "$optional_name"; exit 1; fi
   sleep 2
 done
@@ -305,7 +309,7 @@ before=$(docker logs "$optional_name" 2>&1 | grep -c '^Installing \(node\|Docker
 docker restart "$optional_name" >/dev/null
 reused=false
 for _ in $(seq 1 60); do
-  if docker logs "$optional_name" 2>&1 | grep '^Found Playwright Chromium .*; already installed$' >/dev/null; then reused=true; break; fi
+  if docker exec "$optional_name" /usr/local/lib/agent-devstation/healthcheck.sh; then reused=true; break; fi
   if [[ $(docker inspect -f '{{.State.Running}}' "$optional_name") != true ]]; then docker logs "$optional_name"; exit 1; fi
   sleep 2
 done

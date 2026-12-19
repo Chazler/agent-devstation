@@ -1,0 +1,16 @@
+amd64 kubectl ce77dd448bc306a1dee7b5913fa805b2dd1d6039340b8032b17be1b1c0c79f4d https://dl.k8s.io/release/v1.36.8/bin/linux/amd64/kubectl -
+amd64 helm 6cdf79e68da335e67f615c89c9ff090ff4733dbfef5ee8fd5f93ffbdd7460656 https://get.helm.sh/helm-v4.3.3-linux-amd64.tar.gz linux-amd64/helm
+amd64 argocd ba0626c66c1edb9f2e0b19ed3bae641c9994c915abb586e3ff226a58bd19034b https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-amd64 -
+amd64 talosctl cb13f4841d9c41763bf5e95a8a069bfac5d5e914bb99d4d0f3d53ce3b63a7ece https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-linux-amd64 -
+amd64 yq 6e92be74575f4a03255b0aff9f7fcba37071a26c955387d4f62ca21ed4e190e9 https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_amd64 -
+amd64 kubectx 08e031c54fbffb3f100e904e4eae94bba2730fedf4869921fda79e4d7a8f5d4c https://github.com/ahmetb/kubectx/releases/download/v0.11.0/kubectx_v0.11.0_linux_x86_64.tar.gz kubectx
+amd64 kubens 326c021c7b35468ed9a187b361198d0f22ae32828139c65eb6670c0d8301cc09 https://github.com/ahmetb/kubectx/releases/download/v0.11.0/kubens_v0.11.0_linux_x86_64.tar.gz kubens
+amd64 kustomize cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61 https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_linux_amd64.tar.gz kustomize
+arm64 kubectl 3ad73beb978d0457a1f5368c79dd8bbc0b2205bce24ed74c7a14c305bb7b7beb https://dl.k8s.io/release/v1.36.8/bin/linux/arm64/kubectl -
+arm64 helm 4df87b2eb63600185b960efb3eb16524e4cc50a0165555943639fae4ca462637 https://get.helm.sh/helm-v4.3.3-linux-arm64.tar.gz linux-arm64/helm
+arm64 argocd 073bd0bb7efd6c3d095aeed40b251e59146cec8cb29b75131a343c9679864bc4 https://github.com/argoproj/argo-cd/releases/download/v3.6.7/argocd-linux-arm64 -
+arm64 talosctl 8ccbb38dce92262f72f1f520b19c64c1f74cae9f21e3419f86aaf170cb0083b0 https://github.com/siderolabs/talos/releases/download/v1.14.8/talosctl-linux-arm64 -
+arm64 yq 69d0349df0e6b6bcedc7261d4672c09169505fbbbce277e4a20dcec8ee7580e9 https://github.com/mikefarah/yq/releases/download/v4.55.1/yq_linux_arm64 -
+arm64 kubectx 1dac2072216689e773325cb7587b858ea7415706ebcf04e23bf80e7e70555340 https://github.com/ahmetb/kubectx/releases/download/v0.11.0/kubectx_v0.11.0_linux_arm64.tar.gz kubectx
+arm64 kubens 37058abe82ef20c93b44f3dc8ca2382dbb95d416cec958fbf7b8f79f011be86c https://github.com/ahmetb/kubectx/releases/download/v0.11.0/kubens_v0.11.0_linux_arm64.tar.gz kubens
+arm64 kustomize 9867b76482cfc6d25b546abc1d2b5a32bd137505aba640649b4b378f64f6d68f https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_linux_arm64.tar.gz kustomize
