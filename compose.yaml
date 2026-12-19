@@ -1,10 +1,9 @@
 services:
   agent-devstation:
-    image: ghcr.io/lucurlings/agent-devstation:${AGENT_DEVSTATION_TAG:-latest}
+    image: ghcr.io/chazler/agent-devstation:${AGENT_DEVSTATION_TAG:-nightly}
     hostname: agent-devspace
     container_name: agent-devspace
     pull_policy: always
-    init: true
     # To use Codex's Linux sandbox and phone Remote Control, follow the
     # sandboxed setup in docs/guide.md and uncomment these options.
     # security_opt:
@@ -18,12 +17,15 @@ services:
       AGENT_DEVSTATION_SDK_GO: ${AGENT_DEVSTATION_SDK_GO-}
       AGENT_DEVSTATION_SDK_RUST: ${AGENT_DEVSTATION_SDK_RUST-}
       AGENT_DEVSTATION_DOCKER_CLI_ENABLED: ${AGENT_DEVSTATION_DOCKER_CLI_ENABLED-false}
+      AGENT_DEVSTATION_FFMPEG_ENABLED: ${AGENT_DEVSTATION_FFMPEG_ENABLED-false}
       AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED: ${AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED-false}
       AGENT_DEVSTATION_PLAYWRIGHT_VERSION: ${AGENT_DEVSTATION_PLAYWRIGHT_VERSION-1.63.0}
       AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED: ${AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED-false}
       AGENT_DEVSTATION_VSCODE_PASSWORD: ${AGENT_DEVSTATION_VSCODE_PASSWORD-}
       AGENT_DEVSTATION_UID: ${AGENT_DEVSTATION_UID-1000}
       AGENT_DEVSTATION_GID: ${AGENT_DEVSTATION_GID-1000}
+      AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS: ${AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS-2}
+      AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS: ${AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS-3600}
     volumes:
       - ./workspaces:/home/dev/workspaces
       - devstation-home:/home/dev

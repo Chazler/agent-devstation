@@ -7,6 +7,15 @@ permissions:
   contents: read
 
 jobs:
+  package-and-chart-tests:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: bash tests/codex-package-cleanup.sh
+      - run: bash tests/gitops.sh
+      - uses: azure/setup-helm@v4
+      - run: bash tests/helm-chart.sh
+
   image-versions:
     runs-on: ubuntu-26.04
     outputs:
@@ -17,6 +26,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash tests/resolve-image-versions.sh >> "$GITHUB_OUTPUT"
 
   image-and-sdk-smoke:

@@ -1,0 +1,66 @@
+{{- if .Values.monitoring.enabled }}
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "agent-devstation.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  groups:
+    - name: {{ .Release.Name }}.health
+      rules:
+        {{- range $severity, $limit := dict "warning" "0.75" "critical" "0.90" }}
+        - alert: DevStationStorage{{ $severity | title }}
+          expr: devstation_storage_used_ratio{namespace="{{ $.Release.Namespace }}",pod=~"{{ $.Release.Name }}-.*"} > {{ $limit }}
+          for: 5m
+          labels:
+            severity: {{ $severity }}
+          annotations:
+            summary: DevStation filesystem usage exceeds {{ $limit | float64 | mulf 100 }}%
+        {{- end }}
+        - alert: DevStationDisconnected
+          expr: (devstation_remote_requested{namespace="{{ .Release.Namespace }}",pod=~"{{ .Release.Name }}-.*"} == 1) and on(namespace,pod) (devstation_remote_connected == 0)
+          for: 5m
+          labels:
+            severity: warning
+        - alert: DevStationSandboxUnavailable
+          expr: devstation_sandbox_ready{namespace="{{ .Release.Namespace }}",pod=~"{{ .Release.Name }}-.*"} == 0
+          for: 10m
+          labels:
+            severity: warning
+        - alert: DevStationMonitorMissing
+          expr: absent_over_time(devstation_monitor_timestamp_seconds{namespace="{{ .Release.Namespace }}",pod=~"{{ .Release.Name }}-.*"}[10m])
+          labels:
+            severity: warning
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-dashboard
+  labels:
+    grafana_dashboard: "1"
+data:
+  devstation.json: |
+    {
+      "title": "DevStation · {{ .Release.Name }}",
+      "schemaVersion": 39,
+      "refresh": "30s",
+      "panels": [
+        {"id":1,"title":"Remote Control connected","type":"stat","gridPos":{"x":0,"y":0,"w":12,"h":8},"targets":[{"expr":"devstation_remote_connected{namespace=\"{{ .Release.Namespace }}\",pod=~\"{{ .Release.Name }}-.*\"}","refId":"A"}],"fieldConfig":{"defaults":{},"overrides":[]}},
+        {"id":2,"title":"Sandbox ready","type":"stat","gridPos":{"x":12,"y":0,"w":12,"h":8},"targets":[{"expr":"devstation_sandbox_ready{namespace=\"{{ .Release.Namespace }}\",pod=~\"{{ .Release.Name }}-.*\"}","refId":"A"}],"fieldConfig":{"defaults":{},"overrides":[]}},
+        {"id":3,"title":"Storage used","type":"timeseries","gridPos":{"x":0,"y":8,"w":12,"h":8},"targets":[{"expr":"devstation_storage_used_ratio{namespace=\"{{ .Release.Namespace }}\",pod=~\"{{ .Release.Name }}-.*\"}","refId":"A"}],"fieldConfig":{"defaults":{"unit":"percentunit"},"overrides":[]}},
+        {"id":4,"title":"Consecutive recovery attempts","type":"timeseries","gridPos":{"x":12,"y":8,"w":12,"h":8},"targets":[{"expr":"devstation_consecutive_retries{namespace=\"{{ .Release.Namespace }}\",pod=~\"{{ .Release.Name }}-.*\"}","refId":"A"}],"fieldConfig":{"defaults":{},"overrides":[]}},
+        {"id":5,"title":"Recovery events","type":"timeseries","gridPos":{"x":0,"y":16,"w":12,"h":8},"targets":[{"expr":"devstation_recovery_total{namespace=\"{{ .Release.Namespace }}\",pod=~\"{{ .Release.Name }}-.*\"}","refId":"A"}],"fieldConfig":{"defaults":{},"overrides":[]}}
+      ]
+    }
+{{- end }}

@@ -4,18 +4,24 @@ set -euo pipefail
 editor_enabled=${AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED-${VSCODE_EDITOR_ENABLED-false}}
 editor_password=${AGENT_DEVSTATION_VSCODE_PASSWORD-${VSCODE_PASSWORD-${PASSWORD-}}}
 docker_cli_enabled=${AGENT_DEVSTATION_DOCKER_CLI_ENABLED-false}
+ffmpeg_enabled=${AGENT_DEVSTATION_FFMPEG_ENABLED-false}
 playwright_chromium_enabled=${AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED-false}
 dev_uid=${AGENT_DEVSTATION_UID-${DEV_UID-1000}}
 dev_gid=${AGENT_DEVSTATION_GID-${DEV_GID-1000}}
+cleanup_interval=${AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS-3600}
+cleanup_keep=${AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS-2}
+ready_file=/run/agent-devstation/ready
+rm -f -- "$ready_file"
+if mountpoint -q /tmp; then chmod 1777 /tmp; fi
 
 case "$editor_enabled" in
   true|false) ;;
   *) echo 'AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED must be true or false' >&2; exit 2 ;;
 esac
-for setting in "$docker_cli_enabled" "$playwright_chromium_enabled"; do
+for setting in "$docker_cli_enabled" "$ffmpeg_enabled" "$playwright_chromium_enabled"; do
   case "$setting" in
     true|false) ;;
-    *) echo 'AGENT_DEVSTATION_DOCKER_CLI_ENABLED and AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED must be true or false' >&2; exit 2 ;;
+    *) echo 'AGENT_DEVSTATION_DOCKER_CLI_ENABLED, AGENT_DEVSTATION_FFMPEG_ENABLED, and AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED must be true or false' >&2; exit 2 ;;
   esac
 done
 
@@ -26,6 +32,9 @@ fi
 
 for value in "$dev_uid" "$dev_gid"; do
   [[ "$value" =~ ^[1-9][0-9]*$ ]] || { echo 'AGENT_DEVSTATION_UID and AGENT_DEVSTATION_GID must be positive integers' >&2; exit 2; }
+done
+for value in "$cleanup_interval" "$cleanup_keep"; do
+  [[ "$value" =~ ^(0|[1-9][0-9]*)$ ]] || { echo 'Codex cleanup interval and retention must be nonnegative integers' >&2; exit 2; }
 done
 
 if [[ "$dev_gid" != "$(id -g dev)" ]]; then groupmod -o -g "$dev_gid" dev; fi
@@ -74,9 +83,9 @@ mkdir -p /home/dev/.codex /home/dev/.claude /home/dev/.local/share/code-server
 chown dev:dev /home/dev /home/dev/.codex /home/dev/.claude /home/dev/.local /home/dev/.local/share
 chown -R dev:dev /home/dev/.local/share/code-server
 
-# CODEX_HOME persists, while the daemon package under /opt/codex and /tmp do
-# not survive container recreation. A missing package needs a fresh bootstrap;
-# on a normal restart only its dead process records and socket need clearing.
+# CODEX_HOME persists. Its daemon packages may be on the home volume or linked
+# into the image filesystem. A missing package needs a fresh bootstrap; on a
+# normal restart only its dead process records and socket need clearing.
 codex_daemon_dir=/home/dev/.codex/app-server-daemon
 if [[ -d "$codex_daemon_dir" ]]; then
   if [[ ! -x /home/dev/.codex/packages/app-server-daemon/current/bin/codex ]]; then
@@ -89,6 +98,10 @@ if [[ -d "$codex_daemon_dir" ]]; then
   fi
 fi
 rm -f -- /home/dev/.codex/app-server-control/app-server-control.sock
+
+if (( cleanup_interval > 0 )); then
+  gosu dev /usr/local/lib/agent-devstation/cleanup-codex-packages.sh --once || echo 'Codex package cleanup failed; will retry' >&2
+fi
 
 if [[ "$editor_enabled" == false ]]; then
   # Remove the editor before SDK downloads, which may fail or take a while.
@@ -105,8 +118,9 @@ fi
 
 # Installers run as root, but HOME belongs to dev in normal sessions. Keep
 # installer caches out of the persisted dev home.
-HOME=/root /usr/local/lib/agent-devstation/install-sdks.sh >&2
+HOME=/root npm_config_cache=/root/.npm UV_CACHE_DIR=/root/.cache/uv /usr/local/lib/agent-devstation/install-sdks.sh >&2
 HOME=/root /usr/local/lib/agent-devstation/install-docker-cli.sh >&2
+HOME=/root /usr/local/lib/agent-devstation/install-ffmpeg.sh >&2
 HOME=/root /usr/local/lib/agent-devstation/install-playwright-browser.sh >&2
 chown dev:dev /opt/sdk
 for sdk_dir in /opt/sdk/*; do
@@ -131,12 +145,22 @@ if [[ $# -gt 0 ]]; then
   exec gosu dev "$@"
 fi
 
+if (( cleanup_interval > 0 )); then
+  gosu dev /usr/local/lib/agent-devstation/cleanup-codex-packages.sh --watch &
+fi
+
+install -d -o dev -g dev -m 0750 /run/agent-devstation/monitor
+gosu dev /usr/local/lib/agent-devstation/maintenance.sh &
 if [[ -f /home/dev/.codex/.agent-devstation-remote-control-enabled ]]; then
   echo 'Resuming Codex Remote Control'
-  if ! gosu dev codex remote-control start; then
+  if ! timeout 60 gosu dev /opt/codex/packages/standalone/current/bin/codex remote-control start; then
     echo 'Codex Remote Control did not start; check the logs and run codex remote-control start after resolving the error' >&2
   fi
 fi
+
+mkdir -p "${ready_file%/*}"
+gosu dev devstation monitor &
+touch "$ready_file"
 
 if [[ "$editor_enabled" == true ]]; then
   # code-server uses PASSWORD internally; users configure the namespaced setting.

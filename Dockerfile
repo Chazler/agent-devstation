@@ -1,6 +1,6 @@
 FROM ubuntu:26.04
 
-LABEL org.opencontainers.image.source="https://github.com/LucUrlings/agent-devstation"
+LABEL org.opencontainers.image.source="https://github.com/Sublevate/agent-devstation"
 
 ENV DEBIAN_FRONTEND=noninteractive \
     HOME=/home/dev \
@@ -18,12 +18,16 @@ ENV DEBIAN_FRONTEND=noninteractive \
 RUN apt-get update \
     && apt-get upgrade -y --with-new-pkgs --no-install-recommends \
     && apt-get install -y --no-install-recommends \
+      python3 dnsutils iproute2 netcat-openbsd openssl gettext-base file lsof strace imagemagick poppler-utils \
       bash bubblewrap ca-certificates curl git gnupg gosu jq openssh-client procps \
-      sudo passwd tar unzip xz-utils zstd build-essential libicu78 libssl3t64 \
+      sudo passwd tar tini unzip util-linux xz-utils zstd build-essential libicu78 libssl3t64 \
     && rm -rf /var/lib/apt/lists/* \
     && if id -u ubuntu >/dev/null 2>&1; then usermod -l dev -d /home/dev -m ubuntu && groupmod -n dev ubuntu; else useradd -m -u 1000 -s /bin/bash dev; fi \
     && mkdir -p /opt/sdk /home/dev/workspaces /home/dev/.codex /home/dev/.config /home/dev/.local \
     && chown -R dev:dev /home/dev
+
+COPY scripts/install-tools.sh scripts/tools.lock /usr/local/lib/agent-devstation/
+RUN bash /usr/local/lib/agent-devstation/install-tools.sh
 
 # GitHub's signed apt repository supplies the same gh command to all projects.
 ARG GH_VERSION
@@ -66,10 +70,21 @@ RUN curl -fsSL https://chatgpt.com/codex/install.sh -o /tmp/install-codex.sh \
     && echo "$installed" \
     && { [ "$CODEX_VERSION" = latest ] || [ "$installed" = "codex-cli $CODEX_VERSION" ]; }
 
-COPY scripts/entrypoint.sh scripts/install-sdks.sh scripts/install-editor.sh scripts/install-docker-cli.sh scripts/install-playwright-browser.sh /usr/local/lib/agent-devstation/
+COPY scripts/entrypoint.sh scripts/install-sdks.sh scripts/install-editor.sh scripts/install-docker-cli.sh scripts/install-ffmpeg.sh scripts/install-playwright-browser.sh scripts/cleanup-codex-packages.sh scripts/healthcheck.sh /usr/local/lib/agent-devstation/
 COPY scripts/codex.sh /usr/local/bin/codex
 RUN chmod 0755 /usr/local/lib/agent-devstation/*.sh /usr/local/bin/codex && chown -R dev:dev /home/dev
 
+# Bake the chart defaults into the image. Explicit version overrides still use the installers.
+RUN HOME=/root AGENT_DEVSTATION_SDK_NODE=24 AGENT_DEVSTATION_SDK_PYTHON=3.14 /usr/local/lib/agent-devstation/install-sdks.sh \
+    && HOME=/root AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true /usr/local/lib/agent-devstation/install-playwright-browser.sh \
+    && rm -rf /root/.cache /root/.npm /var/lib/apt/lists/*
+
+COPY scripts/gitops.sh scripts/maintenance.sh /usr/local/lib/agent-devstation/
+COPY scripts/devstation.py /usr/local/bin/devstation
+RUN uv venv --python /usr/bin/python3 /opt/devstation \
+    && uv pip install --no-cache --python /opt/devstation/bin/python websockets==15.0.1 \
+    && chmod 0755 /usr/local/bin/devstation /usr/local/lib/agent-devstation/*.sh
+
 WORKDIR /home/dev/workspaces
 EXPOSE 8080
-ENTRYPOINT ["/usr/local/lib/agent-devstation/entrypoint.sh"]
+ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/lib/agent-devstation/entrypoint.sh"]

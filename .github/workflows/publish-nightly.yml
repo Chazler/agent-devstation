@@ -15,31 +15,37 @@ concurrency:
   queue: max
 
 env:
-  IMAGE: ghcr.io/lucurlings/agent-devstation
   SOURCE_SHA: ${{ github.sha }}
   SOURCE_RUN_NUMBER: ${{ github.run_number }}
 
 jobs:
   image-versions:
-    if: github.repository == 'LucUrlings/agent-devstation' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
+      image: ${{ steps.registry.outputs.image }}
       codex: ${{ steps.resolve.outputs.codex }}
       claude: ${{ steps.resolve.outputs.claude }}
       gh: ${{ steps.resolve.outputs.gh }}
       uv: ${{ steps.resolve.outputs.uv }}
     steps:
+      - id: registry
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
           ref: ${{ env.SOURCE_SHA }}
       - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/resolve-image-versions.sh >> "$GITHUB_OUTPUT"
 
   build:
-    if: github.repository == 'LucUrlings/agent-devstation' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     needs: image-versions
+    env:
+      IMAGE: ${{ needs.image-versions.outputs.image }}
     strategy:
       fail-fast: false
       matrix:
@@ -75,6 +81,7 @@ jobs:
           pull: true
           no-cache: true
           tags: ${{ env.IMAGE }}:nightly-${{ env.SOURCE_SHA }}-${{ matrix.arch }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: |
             CODEX_VERSION=${{ needs.image-versions.outputs.codex }}
             CLAUDE_VERSION=${{ needs.image-versions.outputs.claude }}
@@ -88,7 +95,9 @@ jobs:
           IMAGE="$image" bash tests/smoke.sh
 
   manifest:
-    needs: build
+    needs: [image-versions, build]
+    env:
+      IMAGE: ${{ needs.image-versions.outputs.image }}
     runs-on: ubuntu-26.04
     steps:
       - uses: docker/setup-buildx-action@v4
@@ -101,14 +110,14 @@ jobs:
         run: |
           docker buildx imagetools create \
             --tag "${IMAGE}:nightly-${SOURCE_SHA}" \
-            --annotation "index:io.github.lucurlings.agent-devstation.publish-run-number=${SOURCE_RUN_NUMBER}" \
+            --annotation "index:io.github.sublevate.agent-devstation.publish-run-number=${SOURCE_RUN_NUMBER}" \
             "${IMAGE}:nightly-${SOURCE_SHA}-amd64" \
             "${IMAGE}:nightly-${SOURCE_SHA}-arm64"
           docker buildx imagetools inspect --raw "${IMAGE}:nightly-${SOURCE_SHA}" \
-            | jq -e --arg run "$SOURCE_RUN_NUMBER" '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64", "arm64"] and .annotations["io.github.lucurlings.agent-devstation.publish-run-number"] == $run'
+            | jq -e --arg run "$SOURCE_RUN_NUMBER" '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64", "arm64"] and .annotations["io.github.sublevate.agent-devstation.publish-run-number"] == $run'
           nightly_run=0
           if docker buildx imagetools inspect --raw "${IMAGE}:nightly" > /tmp/nightly-manifest.json 2> /tmp/nightly-inspect.err; then
-            nightly_run=$(jq -r '.annotations["io.github.lucurlings.agent-devstation.publish-run-number"] // "0"' /tmp/nightly-manifest.json)
+            nightly_run=$(jq -r '.annotations["io.github.sublevate.agent-devstation.publish-run-number"] // "0"' /tmp/nightly-manifest.json)
             [[ "$nightly_run" =~ ^[0-9]+$ ]] || { echo 'nightly has an invalid publish run number' >&2; exit 1; }
           elif ! grep -qi 'not found' /tmp/nightly-inspect.err; then
             cat /tmp/nightly-inspect.err >&2
@@ -117,8 +126,8 @@ jobs:
           if (( SOURCE_RUN_NUMBER >= nightly_run )); then
             docker buildx imagetools create \
               --tag "${IMAGE}:nightly" \
-              --annotation "index:io.github.lucurlings.agent-devstation.publish-run-number=${SOURCE_RUN_NUMBER}" \
+              --annotation "index:io.github.sublevate.agent-devstation.publish-run-number=${SOURCE_RUN_NUMBER}" \
               "${IMAGE}:nightly-${SOURCE_SHA}"
             docker buildx imagetools inspect --raw "${IMAGE}:nightly" \
-              | jq -e --arg run "$SOURCE_RUN_NUMBER" '.annotations["io.github.lucurlings.agent-devstation.publish-run-number"] == $run'
+              | jq -e --arg run "$SOURCE_RUN_NUMBER" '.annotations["io.github.sublevate.agent-devstation.publish-run-number"] == $run'
           fi

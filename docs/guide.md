@@ -6,12 +6,12 @@ Start with the [README](../README.md) and copy the complete [compose.yaml](../co
 
 | Tag | Use |
 | --- | --- |
-| `latest` | Latest full release; Compose default. |
+| `latest` | Latest full release. |
 | `v0.1.0` | Example fixed release. |
-| `nightly` | Latest successful build from `main`. |
+| `nightly` | Compose default. Latest successful build from `main`. |
 | `nightly-<commit SHA>` | One tested `main` commit. |
 
-Set `AGENT_DEVSTATION_TAG=nightly` in an optional `.env` to use a new merged change before the next release. `pull_policy: always` checks GHCR on every `docker compose up -d`. Release tags promote an already tested `main` image; they do not rebuild it. If an anonymous pull is denied, the GHCR package may need its visibility set to **Public**.
+Set `AGENT_DEVSTATION_TAG` in an optional `.env` to pin a specific build. `pull_policy: always` checks GHCR on every `docker compose up -d`. Release tags promote an already tested `main` image; they do not rebuild it. If an anonymous pull is denied, the GHCR package may need its visibility set to **Public**.
 
 Every full CI or nightly workflow checks the stable versions of Codex, Claude Code, GitHub CLI, and `uv`, then installs those exact versions on AMD64 and ARM64. Claude Code and GitHub CLI use the newest version available for both architectures in their signed stable APT repositories.
 
@@ -64,6 +64,16 @@ docker compose version
 docker buildx version
 docker info
 ```
+
+### FFmpeg
+
+Set `AGENT_DEVSTATION_FFMPEG_ENABLED=true` in Compose to install Ubuntu's FFmpeg package at startup. It provides both `ffmpeg` and `ffprobe`. Startup verifies the installation by encoding and inspecting an MP4 file with H.264 video through `libx264` and AAC audio, so a container does not become ready with an incompatible installation.
+
+This option defaults to false and does not add FFmpeg to the published image. A normal restart reuses the installed package; recreating the container downloads it again. Disabling the option removes the `ffmpeg` package, while libraries that APT installed as dependencies remain until the disposable container is recreated. Startup resumes pending package configuration before installing or removing FFmpeg. Ubuntu supplies the package for every architecture supported by Agent Devstation and provides updates through its normal package repositories.
+
+Shared Playwright Chromium continues to download and use its own limited FFmpeg helper for browser recording when `AGENT_DEVSTATION_FFMPEG_ENABLED=false`. That private executable stays under `/opt/playwright-browsers`, is not on `PATH`, does not include `ffprobe`, and is not a general replacement for the full package. It is downloaded only when shared Playwright Chromium is enabled. Enabling full FFmpeg leaves the Playwright-managed helper intact because Playwright expects its matching browser tool revision.
+
+FFmpeg is available to processes inside Agent Devstation. Containers launched through DinD have their own filesystems and must include FFmpeg in their own images when they need it.
 
 ### Playwright Chromium
 
@@ -148,6 +158,8 @@ sudo rm /etc/apparmor.d/bwrap-userns-restrict
 Compose defaults to Python `3.14` and Node.js `24`; .NET, Java, Go, and Rust are off. Set the `AGENT_DEVSTATION_SDK_*` variables in an optional ignored `.env` beside Compose. An empty value turns that SDK off. An unset variable when running the image directly selects none.
 
 Use numbers only: `24` follows the latest Node 24 release, `3.13` follows Python 3.13 patches, and `24.0.1` pins that exact Node release. `.x` is not accepted. Java also supports four-part versions; Rust `1` follows its stable channel. An unavailable version fails startup.
+
+Node installs include `node`, `npm`, and `npx`. [Node 25 and later no longer bundle Corepack](https://nodejs.org/en/blog/release/v25.0.0); install it separately if your project needs it.
 
 Run `docker compose up -d` after changing a selection. Compose recreates the container, then startup installs the selected SDKs under `/opt/sdk` and removes unselected ones. A normal restart reuses them. Startup logs say what was installed, reused, or removed. SDK commands and variables such as `JAVA_HOME` and `DOTNET_ROOT` work in agent shells and the editor terminal. Codex, Claude Code, and GitHub CLI are included independently of SDK choices.
 

@@ -2,9 +2,13 @@
 
 # Agent Devstation
 
-A prebuilt Docker workspace for **Codex**, **Claude Code**, GitHub CLI, and optional SDKs, Docker client tools, Playwright Chromium, and browser editing. Projects live under `/home/dev/workspaces`; the agents and editor share the same files and SDKs. Images support Linux AMD64 and ARM64. Neither setup needs a repository clone or image build.
+A prebuilt Docker workspace for **Codex**, **Claude Code**, GitHub CLI, and optional SDKs, Docker client tools, FFmpeg, Playwright Chromium, and browser editing. Projects live under `/home/dev/workspaces`; the agents and editor share the same files and SDKs. Images support Linux AMD64 and ARM64. Neither setup needs a repository clone or image build.
 
-Set `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true` to install Docker CLI, Compose, and Buildx at startup, then [connect to a development Docker daemon](docs/guide.md#docker-client-tools). Set `AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true` to [install a shared Chromium browser](docs/guide.md#playwright-chromium); each project supplies its own Playwright package. Both options are off by default and download only when selected.
+Optional startup installs keep the published image focused. Enable [Docker client tools](docs/guide.md#docker-client-tools) with `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true`, [FFmpeg with H.264/AAC MP4 support](docs/guide.md#ffmpeg) with `AGENT_DEVSTATION_FFMPEG_ENABLED=true`, or a [shared Playwright Chromium browser](docs/guide.md#playwright-chromium) with `AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true`. All three options are off by default and download only when selected.
+
+## Trusted Kubernetes workstation
+
+Use the [single-workstation setup](docs/kubernetes.md#trusted-workstation) to reuse an existing cluster identity. The image includes the Kubernetes, Argo CD and Talos tools. Run `devstation doctor` to check the agent and infrastructure, `devstation repos` to find projects, and `devstation resume` to review persistent checkpoints.
 
 ## Simple setup: terminal agents
 
@@ -37,12 +41,11 @@ This enables the browser editor and Codex's Linux sandbox so you can use **eithe
    ```yaml
    services:
      agent-devstation:
-       image: ghcr.io/lucurlings/agent-devstation:latest
+       image: ghcr.io/chazler/agent-devstation:nightly
        hostname: agent-devspace
        container_name: agent-devspace
        pull_policy: always
        restart: unless-stopped
-       init: true
        security_opt:
          - seccomp=unconfined
          - apparmor=unconfined
@@ -98,6 +101,21 @@ This enables the browser editor and Codex's Linux sandbox so you can use **eithe
 
 6. Open the editor at `http://localhost:8080` **on the Docker host** and enter the `.env` password. From another machine, run `ssh -L 8080:127.0.0.1:8080 user@your-server` and open `http://localhost:8080` locally. Alternatively, use your own reverse proxy with TLS, authentication, and WebSocket support. A containerized proxy must share a Docker network with Agent Devstation and target **port 8080**. Only the editor uses that port; do not publish an agent protocol port. [Editor details](docs/guide.md#browser-editor).
 
+   You can also run Remote Control from the browser VS Code terminal. Open **Terminal → New Terminal**; it already runs inside Agent Devstation as `dev` and shares the saved agent logins. Change to your project directory, then run the commands directly for whichever agent you use:
+
+   ```sh
+   cd /home/dev/workspaces/project
+
+   # Codex
+   codex remote-control start
+   codex remote-control pair
+
+   # Claude Code
+   claude remote-control
+   ```
+
+   Replace `project` with your project folder. Keep the Claude Code Remote Control terminal running while using it.
+
 Use `docker compose exec -u dev -w /home/dev/workspaces/project agent-devstation codex` or the equivalent `claude` command for normal terminal sessions. You can move from the simple setup to this one without losing projects or logins if you keep the same mounts and volume name.
 
 ## Customize either setup
@@ -113,16 +131,22 @@ Use `docker compose exec -u dev -w /home/dev/workspaces/project agent-devstation
 
 Set versions in Compose (or use an ignored `.env` with the linked default Compose file). An empty value disables an SDK. A partial number selects the latest matching release at install time; an exact number such as `24.0.1` pins it. `.x` is not accepted. After editing Compose, run `docker compose up -d`: Compose recreates the container and startup installs selected SDKs and removes unselected ones. A normal restart reuses installed versions. [SDK details](docs/guide.md#sdk-selection).
 
-Optional tools use `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true` and `AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true`. Both default to false. Set `AGENT_DEVSTATION_PLAYWRIGHT_VERSION` to the exact Playwright version used by your project; its default is `1.63.0`.
+Optional tools default to false. Set `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true` for Docker CLI, Compose, and Buildx; `AGENT_DEVSTATION_FFMPEG_ENABLED=true` for FFmpeg and FFprobe with verified H.264/AAC MP4 support; or `AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true` for shared Chromium. Playwright continues to manage its own limited FFmpeg helper for browser recording when shared Chromium is enabled, regardless of the full FFmpeg setting. Set `AGENT_DEVSTATION_PLAYWRIGHT_VERSION` to the exact Playwright version used by your project; its default is `1.63.0`.
 
 The linked Compose file leaves the editor off. To enable it there, set `AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED=true`, set `AGENT_DEVSTATION_VSCODE_PASSWORD` in `.env`, and uncomment its loopback port mapping. Disabling it removes its installation. On Linux, set `AGENT_DEVSTATION_UID` and `AGENT_DEVSTATION_GID` to match your project files if they are not owned by `1000:1000`.
 
 [Codex and Claude API-key login](docs/guide.md#authentication) is available for terminal use. Codex phone pairing requires ChatGPT sign-in; Claude phone control requires subscription sign-in. Credentials live in the home volume, never in the image.
 
+## Kubernetes
+
+For a persistent Kubernetes workstation, install the [Helm chart](charts/agent-devstation) and follow the [Kubernetes guide](docs/kubernetes.md). It supports separate home and workspace claims, optional authenticated editor access, resource limits, health probes, and single-replica replacement. Use existing claims to migrate a workspace without copying its data.
+
 ## Updates and security
 
 `latest` follows full releases; `nightly` follows successful merges to `main`. Run `docker compose up -d` to pull updates, and replace your copied Compose file when its settings change. Back up both `workspaces/` and the named home volume; `docker compose down -v` deletes the home volume. Do not mount the Docker socket or expose the editor without authentication. [Troubleshooting](docs/guide.md#updates-troubleshooting-and-security).
 
+The image cleans up obsolete Codex daemon packages on startup and once an hour. It keeps the selected release, rollback history, active release executables, and two other recent releases by default. Set `AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS` to adjust retention, or `AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS=0` to disable automatic cleanup. Conversation history, credentials and project files are outside the cleanup directory.
+
 Original project code is [Apache 2.0 licensed](LICENSE). See [Contributing](CONTRIBUTING.md), [Security](SECURITY.md), the [Code of Conduct](CODE_OF_CONDUCT.md), and [repository settings](docs/repository-settings.md).
 
-<a href="https://www.star-history.com/?repos=LucUrlings%2Fagent-devstation&type=date"><img alt="Agent Devstation star history" src="https://api.star-history.com/chart?repos=LucUrlings/agent-devstation&type=date" /></a>
+<a href="https://www.star-history.com/?repos=Sublevate%2Fagent-devstation&type=date"><img alt="Agent Devstation star history" src="https://api.star-history.com/chart?repos=Sublevate/agent-devstation&type=date" /></a>
