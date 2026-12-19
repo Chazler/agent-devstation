@@ -51,6 +51,7 @@ wait_for_writable_node() {
 }
 
 bash tests/codex-wrapper.sh
+docker run --rm -i --entrypoint /opt/devstation/bin/python "$image" - /usr/local/bin/devstation < tests/monitor.py
 
 # The simple Compose path retains Docker's default security filters. The
 # optional sandboxed path needs the options below; test that path separately.
@@ -115,13 +116,17 @@ docker run --rm -e AGENT_DEVSTATION_UID=1234 -e AGENT_DEVSTATION_GID=1234 "$imag
 docker run --rm -e AGENT_DEVSTATION_UID=33 -e AGENT_DEVSTATION_GID=20 "$image" bash -lc \
   'test "$(id -u):$(id -g)" = 33:20 && test -w /home/dev/.codex && test -w /home/dev/workspaces'
 
-docker run -d --name "$name" -e AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED=false "$image" >/dev/null
+docker run -d --name "$name" -e DEVSTATION_METRICS=true -e AGENT_DEVSTATION_VSCODE_EDITOR_ENABLED=false "$image" >/dev/null
 for attempt in {1..30}; do
   if docker exec "$name" /usr/local/lib/agent-devstation/healthcheck.sh; then break; fi
   sleep 1
 done
 docker exec "$name" /usr/local/lib/agent-devstation/healthcheck.sh
 sleep 3
+docker exec -u dev "$name" devstation checkpoint test "Checking rollout"
+docker exec -u dev "$name" devstation resume test | jq -e '.summary=="Checking rollout"'
+docker exec "$name" /usr/local/lib/agent-devstation/healthcheck.sh --live
+docker exec -u dev "$name" curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://localhost:9090/metrics | grep 'devstation_remote_requested 0'
 docker exec -u dev "$name" bash -lc 'codex --version && claude --version && gh --version && ! command -v code-server'
 # Optional tools are absent unless selected.
 docker exec -u dev "$name" bash -lc \

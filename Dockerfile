@@ -79,6 +79,12 @@ RUN HOME=/root AGENT_DEVSTATION_SDK_NODE=24 AGENT_DEVSTATION_SDK_PYTHON=3.14 /us
     && HOME=/root AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true /usr/local/lib/agent-devstation/install-playwright-browser.sh \
     && rm -rf /root/.cache /root/.npm /var/lib/apt/lists/*
 
+COPY scripts/gitops.sh scripts/maintenance.sh /usr/local/lib/agent-devstation/
+COPY scripts/devstation.py /usr/local/bin/devstation
+RUN uv venv --python /usr/bin/python3 /opt/devstation \
+    && uv pip install --no-cache --python /opt/devstation/bin/python websockets==15.0.1 \
+    && chmod 0755 /usr/local/bin/devstation /usr/local/lib/agent-devstation/*.sh
+
 WORKDIR /home/dev/workspaces
 EXPOSE 8080
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/lib/agent-devstation/entrypoint.sh"]

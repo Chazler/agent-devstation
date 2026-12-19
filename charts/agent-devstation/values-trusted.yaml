@@ -1,0 +1,22 @@
+# Reuse the homelab's existing identity, secret and persistent claims.
+serviceAccountName: agent-devstation
+clusterAccess:
+  enabled: true
+  configMap: agent-devstation
+storage:
+  home:
+    existingClaim: agent-devstation-home
+  workspaces:
+    existingClaim: agent-devstation-workspaces
+editor:
+  enabled: true
+  existingSecret: agent-devstation-runtime
+  passwordKey: AGENT_DEVSTATION_VSCODE_PASSWORD
+monitoring:
+  enabled: true
+security:
+  seccompProfile:
+    type: Localhost
+    localhostProfile: devstation.json
+nodeSelector:
+  devstation-sandbox: ready

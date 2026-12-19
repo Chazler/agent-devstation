@@ -6,6 +6,10 @@ A prebuilt Docker workspace for **Codex**, **Claude Code**, GitHub CLI, and opti
 
 Optional startup installs keep the published image focused. Enable [Docker client tools](docs/guide.md#docker-client-tools) with `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true`, [FFmpeg with H.264/AAC MP4 support](docs/guide.md#ffmpeg) with `AGENT_DEVSTATION_FFMPEG_ENABLED=true`, or a [shared Playwright Chromium browser](docs/guide.md#playwright-chromium) with `AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true`. All three options are off by default and download only when selected.
 
+## Trusted Kubernetes workstation
+
+Use the [single-workstation setup](docs/kubernetes.md#trusted-workstation) to reuse an existing cluster identity. The image includes the Kubernetes, Argo CD and Talos tools. Run `devstation doctor` to check the agent and infrastructure, `devstation repos` to find projects, and `devstation resume` to review persistent checkpoints.
+
 ## Simple setup: terminal agents
 
 Use this for terminal work without changing host sandbox settings. Codex runs with full access **inside the container**; its phone Remote Control is unavailable in this setup.

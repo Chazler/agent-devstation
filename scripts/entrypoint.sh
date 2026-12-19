@@ -12,6 +12,7 @@ cleanup_interval=${AGENT_DEVSTATION_CODEX_CLEANUP_INTERVAL_SECONDS-3600}
 cleanup_keep=${AGENT_DEVSTATION_CODEX_KEEP_PREVIOUS-2}
 ready_file=/run/agent-devstation/ready
 rm -f -- "$ready_file"
+if mountpoint -q /tmp; then chmod 1777 /tmp; fi
 
 case "$editor_enabled" in
   true|false) ;;
@@ -117,7 +118,7 @@ fi
 
 # Installers run as root, but HOME belongs to dev in normal sessions. Keep
 # installer caches out of the persisted dev home.
-HOME=/root /usr/local/lib/agent-devstation/install-sdks.sh >&2
+HOME=/root npm_config_cache=/root/.npm UV_CACHE_DIR=/root/.cache/uv /usr/local/lib/agent-devstation/install-sdks.sh >&2
 HOME=/root /usr/local/lib/agent-devstation/install-docker-cli.sh >&2
 HOME=/root /usr/local/lib/agent-devstation/install-ffmpeg.sh >&2
 HOME=/root /usr/local/lib/agent-devstation/install-playwright-browser.sh >&2
@@ -148,14 +149,17 @@ if (( cleanup_interval > 0 )); then
   gosu dev /usr/local/lib/agent-devstation/cleanup-codex-packages.sh --watch &
 fi
 
+install -d -o dev -g dev -m 0750 /run/agent-devstation/monitor
+gosu dev /usr/local/lib/agent-devstation/maintenance.sh &
 if [[ -f /home/dev/.codex/.agent-devstation-remote-control-enabled ]]; then
   echo 'Resuming Codex Remote Control'
-  if ! gosu dev codex remote-control start; then
+  if ! timeout 60 gosu dev /opt/codex/packages/standalone/current/bin/codex remote-control start; then
     echo 'Codex Remote Control did not start; check the logs and run codex remote-control start after resolving the error' >&2
   fi
 fi
 
 mkdir -p "${ready_file%/*}"
+gosu dev devstation monitor &
 touch "$ready_file"
 
 if [[ "$editor_enabled" == true ]]; then

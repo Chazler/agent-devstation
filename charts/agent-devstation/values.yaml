@@ -10,7 +10,17 @@ gid: 1000
 serviceAccountName: ""
 podAnnotations: {}
 
+clusterAccess:
+  enabled: false
+  configMap: ""
+
+monitoring:
+  enabled: false
+
 storage:
+  cacheSize: 10Gi
+  tmpSize: 10Gi
+  cacheDays: 14
   className: ""
   home:
     size: 20Gi

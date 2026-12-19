@@ -2,6 +2,38 @@
 
 Agent Devstation can run as a single-user workspace directly on Kubernetes. The chart uses a single replica with a `Recreate` deployment strategy to avoid two pods sharing the same agent state. The home and workspace mount paths match Compose, so the same product can recover SDK configuration and agent sign-ins after the pod is replaced.
 
+## Trusted workstation
+
+Use `charts/agent-devstation/values-trusted.yaml` for one persistent identity across development, research and operations. It references the existing agent-devstation ServiceAccount, kubeconfig ConfigMap, editor secret and both claims. The kubeconfig must reference the projected CA and rotating token files under /var/run/agent-devstation/agent. Keep those resources, gateway routes and network policies under their existing GitOps owner. Permit the observability namespace to scrape TCP 9090. The chart assumes the Prometheus Operator CRDs and a Grafana dashboard sidecar.
+
+Before moving the workload, run `bash scripts/seccomp.sh amd64 > devstation.json` (use arm64 for ARM nodes). It generates an OCI allowlist from a checksum-pinned Moby policy for the selected architecture with bubblewrap namespace and mount operations. Provision it as `seccomp/devstation.json` under each target node’s kubelet root through node management. Validate node user namespace and AppArmor support, then label compatible nodes `devstation-sandbox=ready`. The trusted chart schedules only on these nodes. Keep the existing deployment active until the prerequisites are ready. Replace its workload through GitOps in a single cutover so the claims have one writer.
+
+```sh
+helm template agent-devstation charts/agent-devstation -n agent-devstation \
+  -f charts/agent-devstation/values-trusted.yaml
+```
+
+The image bundles checksummed tools listed in `scripts/tools.lock`, Python 3.14, Node 24, pnpm and Playwright Chromium. SDK overrides are resolved at startup. The system Python runtime also supports the monitor when the optional Python SDK is disabled. Browser binaries are image-managed. Package downloads and temporary builds have separate 10 GiB emptyDir limits and shared memory has a 1 GiB limit. Kubernetes accounts emptyDir usage for eviction. The daily task verifies npm, prunes pnpm and uv, and ages pip HTTP entries and npm logs using storage.cacheDays. Existing home caches are preserved.
+
+### Operations and recovery
+
+Run these commands as dev inside the workspace.
+
+```sh
+devstation doctor
+devstation repos
+devstation worktree ~/workspaces/my-project fix/rollout
+devstation validate ./chart -f values.yaml
+devstation checkpoint my-project "CI passed, waiting for merge"
+devstation verify my-project owner/repo 42 app-name namespace deployment https://example.org/health
+devstation resume
+devstation retry my-project
+```
+
+Verification records each stage under ~/.local/state/devstation, checks the PR and merge, waits for the single-source Argo application to sync that commit or a descendant, checks rollout and requires a 2xx response. Use a public health URL without secrets. Retry rechecks all stages without merging or reapplying manifests. Project checkpoints are atomic and serialized. They summarize work across sessions. Codex owns conversation and goal execution.
+
+The monitor reads remoteControl/status/read over the local Codex socket every 30 seconds. Two consecutive failures trigger a start attempt only for opted-in sessions. Retries back off from one to thirty minutes, with a thirty-minute delay for authentication or quota failures. An unknown protocol suppresses automatic retries. The liveness probe checks the local heartbeat and editor. External outages appear on the Grafana dashboard and in Prometheus alerts without triggering pod restarts. Storage ratios measure underlying filesystem use, including node-backed filesystems for temporary volumes.
+
 ## Install
 
 Use the chart in this repository. By default it creates a 20 GiB home claim and a 30 GiB project claim using the cluster's default storage class. Set `storage.className` to select another class. A release can be pinned with `image.digest` and a private registry can be configured through `image.repository` and `imagePullSecrets`.

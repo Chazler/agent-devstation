@@ -12,6 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: bash tests/codex-package-cleanup.sh
+      - run: bash tests/gitops.sh
       - uses: azure/setup-helm@v4
       - run: bash tests/helm-chart.sh
 

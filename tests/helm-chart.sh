@@ -5,6 +5,14 @@ chart=charts/agent-devstation
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 helm lint "$chart"
+helm template agent-devstation "$chart" -f "$chart/values-trusted.yaml" > "$work/trusted.yaml"
+for resource in PodMonitor PrometheusRule ConfigMap; do
+  grep -q "^kind: $resource$" "$work/trusted.yaml"
+done
+grep -q 'localhostProfile: devstation.json' "$work/trusted.yaml"
+grep -q 'expirationSeconds: 3600' "$work/trusted.yaml"
+grep -q 'sizeLimit: "10Gi"' "$work/trusted.yaml"
+grep -q 'sizeLimit: "1Gi"' "$work/trusted.yaml"
 helm template agent-devstation "$chart" > "$work/headless.yaml"
 grep -q 'kind: Deployment' "$work/headless.yaml"
 grep -q 'type: Recreate' "$work/headless.yaml"
