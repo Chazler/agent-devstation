@@ -37,6 +37,8 @@ jobs:
         with:
           ref: ${{ env.SOURCE_SHA }}
       - id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash scripts/resolve-image-versions.sh >> "$GITHUB_OUTPUT"
 
   build:

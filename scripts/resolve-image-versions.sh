@@ -10,7 +10,14 @@ export GNUPGHOME="$tmp/gnupg"
 mkdir -m 0700 "$GNUPGHOME"
 
 fetch() {
-  curl -fsSL --connect-timeout 15 --max-time 60 --retry 3 "$1" -o "$2"
+  local headers=()
+  if [[ $1 == https://api.github.com/* && -n ${GH_TOKEN:-} ]]; then
+    headers=(-H "Authorization: Bearer $GH_TOKEN")
+  fi
+  curl -fsSL --connect-timeout 15 --max-time 60 --retry 3 "${headers[@]}" "$1" -o "$2" || {
+    echo "Could not fetch $1" >&2
+    return 1
+  }
 }
 
 resolve_apt_version() {
@@ -66,7 +73,9 @@ resolve_apt_version() {
   printf '%s\n' "$latest"
 }
 
-fetch https://releases.openai.com/codex/channels/latest "$tmp/codex.json"
+if ! fetch https://releases.openai.com/codex/channels/latest "$tmp/codex.json"; then
+  fetch https://api.github.com/repos/openai/codex/releases/latest "$tmp/codex.json"
+fi
 codex=$(jq -er '.tag_name | capture("^rust-v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$").version' "$tmp/codex.json")
 
 fetch https://api.github.com/repos/astral-sh/uv/releases/latest "$tmp/uv.json"
