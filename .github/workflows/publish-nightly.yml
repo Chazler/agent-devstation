@@ -95,6 +95,8 @@ jobs:
           IMAGE="$image" bash tests/smoke.sh
 
   manifest:
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
     needs: [image-versions, build]
     env:
       IMAGE: ${{ needs.image-versions.outputs.image }}
@@ -107,8 +109,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Publish and verify nightly multi-platform tags
+        id: publish
         run: |
           docker buildx imagetools create \
+            --metadata-file "$RUNNER_TEMP/index.json" \
             --tag "${IMAGE}:nightly-${SOURCE_SHA}" \
             --annotation "index:io.github.sublevate.agent-devstation.publish-run-number=${SOURCE_RUN_NUMBER}" \
             "${IMAGE}:nightly-${SOURCE_SHA}-amd64" \
@@ -131,3 +135,33 @@ jobs:
             docker buildx imagetools inspect --raw "${IMAGE}:nightly" \
               | jq -e --arg run "$SOURCE_RUN_NUMBER" '.annotations["io.github.sublevate.agent-devstation.publish-run-number"] == $run'
           fi
+          jq -er '"digest=" + ."containerimage.descriptor".digest' "$RUNNER_TEMP/index.json" >> "$GITHUB_OUTPUT"
+
+  sign:
+    needs: manifest
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    steps:
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: 'v3.1.7'
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Sign and verify the immutable image
+        env:
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          ref="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST"
+          cosign sign --yes "$ref"
+          cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref"
