@@ -165,3 +165,25 @@ jobs:
           cosign sign --yes "$ref"
           cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref"
+
+  scan-image:
+    needs: manifest
+    if: needs.manifest.outputs.digest != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux/amd64, linux/arm64]
+    steps:
+      - name: Scan published image for fixable vulnerabilities
+        id: trivy
+        continue-on-error: true
+        uses: Chazler/homelab-cluster/.github/actions/trivy@49aeffac72bfb30eed51123cd29e5658beb08a41
+        with:
+          digest: ${{ needs.manifest.outputs.digest }}
+          platform: ${{ matrix.platform }}
+      - if: steps.trivy.outcome == 'failure'
+        run: echo "::warning::Trivy did not complete. Check the image scan logs."
