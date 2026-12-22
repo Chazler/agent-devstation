@@ -56,4 +56,8 @@ jobs:
             UV_VERSION=${{ needs.image-versions.outputs.uv }}
           cache-from: type=gha,scope=agent-devstation-amd64
           cache-to: type=gha,scope=agent-devstation-amd64,mode=min,ignore-error=true
+      - name: Compare AMD64 image with the pinned baseline
+        env:
+          BASELINE: ghcr.io/chazler/agent-devstation@sha256:69716bdf3334a7243f7e551812da859dae88e72385ae32ab9ca92408374707f3
+        run: bash tests/compare-images.sh agent-devstation:ci "$BASELINE"
       - run: IMAGE=agent-devstation:ci bash tests/smoke.sh

@@ -3,7 +3,8 @@ set -euo pipefail
 
 # Keep the optional editor in the disposable container layer, like SDKs.
 # Its bundled Node runtime stays private to code-server, outside SDK PATH.
-version=4.138.0
+version=4.151.0
+sha256=91df6a8166151ff511b353a9e6b55eb07ac510c72f22d1ec2b6283e97a3bdd1a
 root=/opt/code-server
 editor_bin="$root/bin/code-server"
 version_file="$root/.agent-devstation-version"
@@ -37,7 +38,7 @@ rm -f -- /usr/local/bin/code-server
 
 arch=$(dpkg --print-architecture)
 case "$arch" in
-  amd64|arm64) ;;
+  amd64) ;;
   *) echo "Unsupported code-server architecture: $arch" >&2; exit 1 ;;
 esac
 
@@ -47,6 +48,7 @@ echo "Installing code-server $version"
 curl -fsSL --retry 5 --retry-all-errors --retry-delay 2 \
   "https://github.com/coder/code-server/releases/download/v${version}/code-server-${version}-linux-${arch}.tar.gz" \
   -o "$stage/code-server.tar.gz"
+printf '%s  %s\n' "$sha256" "$stage/code-server.tar.gz" | sha256sum --check
 mkdir "$stage/release"
 tar -xzf "$stage/code-server.tar.gz" --strip-components=1 -C "$stage/release"
 [[ -x "$stage/release/bin/code-server" ]] || { echo 'code-server archive has no executable' >&2; exit 1; }

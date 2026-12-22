@@ -199,7 +199,8 @@ docker run -d --name "$name" --shm-size=1g \
 
 wait_for_editor
 wait_for_writable_node
-docker exec -u dev "$name" code-server --version
+docker logs "$name" 2>&1 | grep -F 'Found code-server 4.151.0; already installed'
+docker exec -u dev "$name" code-server --version | grep -F '4.151.0 '
 docker exec -i -u dev "$name" bash -s < tests/sdk-functional.sh
 docker exec -i -u dev "$name" bash -s < tests/playwright-functional.sh
 docker exec -u dev "$name" bash -lc 'curl -s -D - -o /dev/null http://127.0.0.1:8080/ | grep -qi "Location: ./login"'
