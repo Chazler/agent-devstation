@@ -74,7 +74,7 @@ def doctor():
         good &= ratio < 0.9
     checks = {"Codex sandbox": sandbox(), "GitHub": check("gh", "auth", "status"),
               "Toolchain": all(shutil.which(x) for x in
-                              "kubectl helm kustomize kubectx kubens argocd talosctl yq jq".split())}
+                              "kubectl helm kustomize argocd talosctl yq jq".split())}
     if os.getenv("KUBECONFIG") or (home / ".kube/config").exists():
         for label, args in [("Kubernetes", ["get", "--raw=/version"]),
                             ("Argo CD applications", ["get", "applications.argoproj.io", "-n", "argocd"]),

@@ -46,17 +46,7 @@ jobs:
     needs: image-versions
     env:
       IMAGE: ${{ needs.image-versions.outputs.image }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: linux/amd64
-            arch: amd64
-            runner: ubuntu-26.04
-          - platform: linux/arm64
-            arch: arm64
-            runner: ubuntu-26.04-arm
-    runs-on: ${{ matrix.runner }}
+    runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -75,22 +65,22 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           context: .
-          platforms: ${{ matrix.platform }}
+          platforms: linux/amd64
           push: true
           # Refresh the Ubuntu base and every package installation when publishing.
           pull: true
           no-cache: true
-          tags: ${{ env.IMAGE }}:nightly-${{ env.SOURCE_SHA }}-${{ matrix.arch }}
+          tags: ${{ env.IMAGE }}:nightly-${{ env.SOURCE_SHA }}-amd64
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: |
             CODEX_VERSION=${{ needs.image-versions.outputs.codex }}
             CLAUDE_VERSION=${{ needs.image-versions.outputs.claude }}
             GH_VERSION=${{ needs.image-versions.outputs.gh }}
             UV_VERSION=${{ needs.image-versions.outputs.uv }}
-          cache-to: type=gha,scope=agent-devstation-${{ matrix.arch }},mode=min,ignore-error=true
+          cache-to: type=gha,scope=agent-devstation-amd64,mode=min,ignore-error=true
       - name: Smoke-test the pushed architecture image
         run: |
-          image="${IMAGE}:nightly-${SOURCE_SHA}-${{ matrix.arch }}"
+          image="${IMAGE}:nightly-${SOURCE_SHA}-amd64"
           docker pull "$image"
           IMAGE="$image" bash tests/smoke.sh
 
@@ -108,17 +98,16 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Publish and verify nightly multi-platform tags
+      - name: Publish and verify nightly AMD64 tags
         id: publish
         run: |
           docker buildx imagetools create \
             --metadata-file "$RUNNER_TEMP/index.json" \
             --tag "${IMAGE}:nightly-${SOURCE_SHA}" \
             --annotation "index:io.github.sublevate.agent-devstation.publish-run-number=${SOURCE_RUN_NUMBER}" \
-            "${IMAGE}:nightly-${SOURCE_SHA}-amd64" \
-            "${IMAGE}:nightly-${SOURCE_SHA}-arm64"
+            "${IMAGE}:nightly-${SOURCE_SHA}-amd64"
           docker buildx imagetools inspect --raw "${IMAGE}:nightly-${SOURCE_SHA}" \
-            | jq -e --arg run "$SOURCE_RUN_NUMBER" '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64", "arm64"] and .annotations["io.github.sublevate.agent-devstation.publish-run-number"] == $run'
+            | jq -e --arg run "$SOURCE_RUN_NUMBER" '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64"] and .annotations["io.github.sublevate.agent-devstation.publish-run-number"] == $run'
           nightly_run=0
           if docker buildx imagetools inspect --raw "${IMAGE}:nightly" > /tmp/nightly-manifest.json 2> /tmp/nightly-inspect.err; then
             nightly_run=$(jq -r '.annotations["io.github.sublevate.agent-devstation.publish-run-number"] // "0"' /tmp/nightly-manifest.json)
@@ -173,10 +162,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [linux/amd64, linux/arm64]
     steps:
       - name: Scan published image for fixable vulnerabilities
         id: trivy
@@ -184,6 +169,6 @@ jobs:
         uses: Chazler/homelab-cluster/.github/actions/trivy@49aeffac72bfb30eed51123cd29e5658beb08a41
         with:
           digest: ${{ needs.manifest.outputs.digest }}
-          platform: ${{ matrix.platform }}
+          platform: linux/amd64
       - if: steps.trivy.outcome == 'failure'
         run: echo "::warning::Trivy did not complete. Check the image scan logs."
