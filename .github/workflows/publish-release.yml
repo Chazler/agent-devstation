@@ -62,14 +62,14 @@ jobs:
         run: |
           commit=$(git rev-parse HEAD)
           docker buildx imagetools inspect --raw "${IMAGE}:nightly-${commit}" \
-            | jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64", "arm64"]'
+            | jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64"]'
           docker buildx imagetools create \
             --metadata-file "$RUNNER_TEMP/index.json" \
             --tag "${IMAGE}:${TAG}" \
             --tag "${IMAGE}:latest" \
             "${IMAGE}:nightly-${commit}"
           docker buildx imagetools inspect --raw "${IMAGE}:${TAG}" \
-            | jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64", "arm64"]'
+            | jq -e '([.manifests[].platform | select(.os == "linux") | .architecture] | sort) == ["amd64"]'
           jq -er '"digest=" + ."containerimage.descriptor".digest' "$RUNNER_TEMP/index.json" >> "$GITHUB_OUTPUT"
 
   sign:
@@ -108,10 +108,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [linux/amd64, linux/arm64]
     steps:
       - name: Scan published image for fixable vulnerabilities
         id: trivy
@@ -119,6 +115,6 @@ jobs:
         uses: Chazler/homelab-cluster/.github/actions/trivy@49aeffac72bfb30eed51123cd29e5658beb08a41
         with:
           digest: ${{ needs.release.outputs.digest }}
-          platform: ${{ matrix.platform }}
+          platform: linux/amd64
       - if: steps.trivy.outcome == 'failure'
         run: echo "::warning::Trivy did not complete. Check the image scan logs."

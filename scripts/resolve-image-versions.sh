@@ -2,8 +2,7 @@
 set -euo pipefail
 shopt -s inherit_errexit
 
-# Resolve once per workflow so both architectures install the same stable
-# built-in CLIs. APT versions must be available in both signed package indexes.
+# Resolve the AMD64 toolchain once for the homelab build.
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 export GNUPGHOME="$tmp/gnupg"
@@ -37,37 +36,36 @@ resolve_apt_version() {
   fetch "$base/InRelease" "$tmp/$package.InRelease"
   gpgv --keyring "$tmp/$package.gpg" "$tmp/$package.InRelease" >&2
 
-  for arch in amd64 arm64; do
-    path="main/binary-$arch/Packages.gz"
-    hash=$(awk -v path="$path" '
-      /^SHA256:$/ { in_sha256 = 1; next }
-      in_sha256 && /^[^ ]/ { exit }
-      in_sha256 && $3 == path { print $1; exit }
-    ' "$tmp/$package.InRelease")
-    [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || { echo "No SHA256 for $package $path" >&2; exit 1; }
-    fetch "$base/$path" "$tmp/$package-$arch.gz"
-    if ! printf '%s  %s\n' "$hash" "$tmp/$package-$arch.gz" | sha256sum --check --status; then
-      echo "Checksum mismatch for $package $arch package index" >&2
-      exit 1
-    fi
-    gzip -dc "$tmp/$package-$arch.gz" | awk -v package="$package" '
-      BEGIN { RS = ""; FS = "\n" }
-      {
-        name = ""; version = ""
-        for (i = 1; i <= NF; i++) {
-          if ($i ~ /^Package: /) name = substr($i, 10)
-          if ($i ~ /^Version: /) version = substr($i, 10)
-        }
-        if (name == package && version != "") print version
+  arch=amd64
+  path="main/binary-$arch/Packages.gz"
+  hash=$(awk -v path="$path" '
+    /^SHA256:$/ { in_sha256 = 1; next }
+    in_sha256 && /^[^ ]/ { exit }
+    in_sha256 && $3 == path { print $1; exit }
+  ' "$tmp/$package.InRelease")
+  [[ "$hash" =~ ^[0-9a-f]{64}$ ]] || { echo "No SHA256 for $package $path" >&2; exit 1; }
+  fetch "$base/$path" "$tmp/$package-$arch.gz"
+  if ! printf '%s  %s\n' "$hash" "$tmp/$package-$arch.gz" | sha256sum --check --status; then
+    echo "Checksum mismatch for $package $arch package index" >&2
+    exit 1
+  fi
+  gzip -dc "$tmp/$package-$arch.gz" | awk -v package="$package" '
+    BEGIN { RS = ""; FS = "\n" }
+    {
+      name = ""; version = ""
+      for (i = 1; i <= NF; i++) {
+        if ($i ~ /^Package: /) name = substr($i, 10)
+        if ($i ~ /^Version: /) version = substr($i, 10)
       }
-    ' | sort -u > "$tmp/$package-$arch.versions"
-  done
+      if (name == package && version != "") print version
+    }
+  ' | sort -u > "$tmp/$package-$arch.versions"
 
   while IFS= read -r candidate; do
     if [[ -z "$latest" ]] || dpkg --compare-versions "$candidate" gt "$latest"; then latest=$candidate; fi
-  done < <(comm -12 "$tmp/$package-amd64.versions" "$tmp/$package-arm64.versions")
+  done < "$tmp/$package-$arch.versions"
   [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+)?$ ]] || {
-    echo "No common stable $package version for AMD64 and ARM64" >&2
+    echo "No stable $package version for AMD64" >&2
     exit 1
   }
   printf '%s\n' "$latest"
@@ -80,8 +78,8 @@ codex=$(jq -er '.tag_name | capture("^rust-v(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)
 
 fetch https://api.github.com/repos/astral-sh/uv/releases/latest "$tmp/uv.json"
 jq -e '(.draft == false and .prerelease == false) and
-  ([.assets[].name] | contains(["uv-x86_64-unknown-linux-gnu.tar.gz", "uv-aarch64-unknown-linux-gnu.tar.gz"]))' \
-  "$tmp/uv.json" >/dev/null || { echo 'Latest stable uv release must provide AMD64 and ARM64 Linux binaries' >&2; exit 1; }
+  ([.assets[].name] | contains(["uv-x86_64-unknown-linux-gnu.tar.gz"]))' \
+  "$tmp/uv.json" >/dev/null || { echo 'Latest stable uv release must provide AMD64 Linux binary' >&2; exit 1; }
 uv=$(jq -er '.tag_name | capture("^v?(?<version>[0-9]+\\.[0-9]+\\.[0-9]+)$").version' "$tmp/uv.json")
 
 gh=$(resolve_apt_version gh https://cli.github.com/packages/dists/stable \

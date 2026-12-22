@@ -1,6 +1,6 @@
 FROM ubuntu:26.04
 
-LABEL org.opencontainers.image.source="https://github.com/Sublevate/agent-devstation"
+LABEL org.opencontainers.image.source="https://github.com/Chazler/agent-devstation"
 
 ENV DEBIAN_FRONTEND=noninteractive \
     HOME=/home/dev \
@@ -74,7 +74,8 @@ COPY scripts/entrypoint.sh scripts/install-sdks.sh scripts/install-editor.sh scr
 COPY scripts/codex.sh /usr/local/bin/codex
 RUN chmod 0755 /usr/local/lib/agent-devstation/*.sh /usr/local/bin/codex && chown -R dev:dev /home/dev
 
-# Bake the chart defaults into the image. Explicit version overrides still use the installers.
+# Include the editor in the scanned image and reuse it at startup.
+RUN HOME=/root /usr/local/lib/agent-devstation/install-editor.sh
 RUN HOME=/root AGENT_DEVSTATION_SDK_NODE=24 AGENT_DEVSTATION_SDK_PYTHON=3.14 /usr/local/lib/agent-devstation/install-sdks.sh \
     && HOME=/root AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true /usr/local/lib/agent-devstation/install-playwright-browser.sh \
     && rm -rf /root/.cache /root/.npm /var/lib/apt/lists/*

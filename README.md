@@ -2,9 +2,12 @@
 
 # Agent Devstation
 
-A prebuilt Docker workspace for **Codex**, **Claude Code**, GitHub CLI, and optional SDKs, Docker client tools, FFmpeg, Playwright Chromium, and browser editing. Projects live under `/home/dev/workspaces`; the agents and editor share the same files and SDKs. Images support Linux AMD64 and ARM64. Neither setup needs a repository clone or image build.
-
-Optional startup installs keep the published image focused. Enable [Docker client tools](docs/guide.md#docker-client-tools) with `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true`, [FFmpeg with H.264/AAC MP4 support](docs/guide.md#ffmpeg) with `AGENT_DEVSTATION_FFMPEG_ENABLED=true`, or a [shared Playwright Chromium browser](docs/guide.md#playwright-chromium) with `AGENT_DEVSTATION_PLAYWRIGHT_CHROMIUM_ENABLED=true`. All three options are off by default and download only when selected.
+This fork targets one Kubernetes workstation in the homelab on Linux AMD64.
+The supported configuration uses Python 3.14, Node.js 24, pnpm, Playwright
+Chromium, code-server, Codex and the cluster administration tools. Use
+`kubectl -n <namespace>` to select a namespace. The homelab GitOps chart
+controls access, storage and deployment. The upstream examples below are
+reference material only.
 
 ## Trusted Kubernetes workstation
 

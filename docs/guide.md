@@ -13,11 +13,11 @@ Start with the [README](../README.md) and copy the complete [compose.yaml](../co
 
 Set `AGENT_DEVSTATION_TAG` in an optional `.env` to pin a specific build. `pull_policy: always` checks GHCR on every `docker compose up -d`. Release tags promote an already tested `main` image; they do not rebuild it. If an anonymous pull is denied, the GHCR package may need its visibility set to **Public**.
 
-Every full CI or nightly workflow checks the stable versions of Codex, Claude Code, GitHub CLI, and `uv`, then installs those exact versions on AMD64 and ARM64. Claude Code and GitHub CLI use the newest version available for both architectures in their signed stable APT repositories.
+Every full CI or nightly workflow checks the stable versions of Codex, Claude Code, GitHub CLI, and `uv`, then installs those exact versions on AMD64. Claude Code and GitHub CLI use the newest version available for AMD64 in their signed stable APT repositories.
 
 Nightly publishing pulls the current Ubuntu 26.04 base and repeats package installation without using cached layers, applying available Ubuntu package upgrades. Pull-request builds can reuse cache. Nightly runs on a `main` push, a manual run, or a full workflow rerun; there is no scheduled updater. Releases continue promoting the tested nightly image.
 
-To refresh packages without a code change, open **Actions → Publish nightly image → Run workflow** and select `main`. To retry release publishing, open **Publish release image → Run workflow**, select `main`, and enter an existing published full release tag such as `v0.1.0`. The release tag must point to a commit on `main` with a successful nightly image for both architectures; drafts and prereleases are rejected. Release publishing promotes that image to the version tag and `latest` without rebuilding it.
+To refresh packages without a code change, open **Actions → Publish nightly image → Run workflow** and select `main`. To retry release publishing, open **Publish release image → Run workflow**, select `main`, and enter an existing published full release tag such as `v0.1.0`. The release tag must point to a commit on `main` with a successful nightly image for AMD64; drafts and prereleases are rejected. Release publishing promotes that image to the version tag and `latest` without rebuilding it.
 
 The same manual runs are available through GitHub CLI:
 
@@ -36,7 +36,7 @@ The linked [compose.yaml](../compose.yaml) is the complete one-file example. It 
 
 ### Docker client tools
 
-Set `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true` in Compose to install `docker`, `docker compose`, and `docker buildx` at startup. This option defaults to false; add it to existing deployments that previously used the bundled client. The pinned AMD64 or ARM64 downloads are checked against SHA-256 hashes and installed outside the persisted home volume. A normal restart reuses them; a container recreation downloads them again. No Docker daemon runs inside Agent Devstation, and the default Compose file does not configure one.
+Set `AGENT_DEVSTATION_DOCKER_CLI_ENABLED=true` in Compose to install `docker`, `docker compose`, and `docker buildx` at startup. This option defaults to false; add it to existing deployments that previously used the bundled client. The pinned AMD64 downloads are checked against SHA-256 hashes and installed outside the persisted home volume. A normal restart reuses them; a container recreation downloads them again. No Docker daemon runs inside Agent Devstation, and the default Compose file does not configure one.
 
 To use a separately managed DinD sidecar with TLS, add these settings to Agent Devstation's existing service configuration, replacing the service and volume names to match your deployment:
 

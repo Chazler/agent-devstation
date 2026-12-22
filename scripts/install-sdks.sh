@@ -35,7 +35,7 @@ installed_version() {
     python) [[ -x "$sdk_root/python/current/bin/python3" && -x "$sdk_root/python/current/bin/pip3" ]] || return 1
       "$sdk_root/python/current/bin/python3" -c 'import platform; print(platform.python_version())' ;;
     # Corepack is optional: official Node.js releases stopped bundling it in v25.
-    node) [[ -x "$sdk_root/node/current/bin/node" && -x "$sdk_root/node/current/bin/npm" && -x "$sdk_root/node/current/bin/npx" ]] || return 1
+    node) [[ -x "$sdk_root/node/current/bin/node" && -x "$sdk_root/node/current/bin/npm" && -x "$sdk_root/node/current/bin/npx" && -x "$sdk_root/node/current/bin/pnpm" ]] || return 1
       "$sdk_root/node/current/bin/node" --version | sed 's/^v//' ;;
     dotnet) [[ -x "$sdk_root/dotnet/current/dotnet" ]] || return 1
       "$sdk_root/dotnet/current/dotnet" --version ;;
@@ -72,7 +72,7 @@ install_node() {
   tar -xJf /tmp/devstation-node.tar.xz --strip-components=1 -C "$sdk_root/node/$version"
   rm /tmp/devstation-node.tar.xz
   ln -s "$version" "$sdk_root/node/current"
-  npm install -g --prefix "$sdk_root/node/current" --ignore-scripts --no-audit --no-fund pnpm@10.34.10
+  npm install -g --prefix "$sdk_root/node/current" --ignore-scripts --no-audit --no-fund npm@12.2.3 pnpm@12.30.1
 }
 
 install_dotnet() {

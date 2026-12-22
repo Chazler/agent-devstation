@@ -2,6 +2,7 @@
 set -euo pipefail
 
 arch=$(dpkg --print-architecture)
+[[ "$arch" == amd64 ]] || { echo "Devstation requires linux/amd64" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 while read -r platform tool checksum url member; do
@@ -15,6 +16,6 @@ while read -r platform tool checksum url member; do
     install -m755 "$work/tool" "/usr/local/bin/$tool"
   fi
 done < "$(dirname "$0")/tools.lock"
-for tool in helm kubectl argocd talosctl yq kubectx kubens kustomize; do
+for tool in helm kubectl argocd talosctl yq kustomize; do
   test -x "/usr/local/bin/$tool"
 done
